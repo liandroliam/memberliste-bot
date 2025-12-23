@@ -29,7 +29,9 @@ import {
 process.on("unhandledRejection", console.error);
 process.on("uncaughtException", console.error);
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const client = new Client({ 
+	intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
+	});
 
 function roleEmoji(role) {
   if (role === "Leader") return "👑";
@@ -145,6 +147,25 @@ client.on(Events.InteractionCreate, async (interaction) => {
       );
     }
   }
+  
+client.on(Events.GuildMemberRemove, async (member) => {
+	try {
+		// Eintrag aus DB löschen
+		const existed = await deleteActId(member.guild.id, member.user.id);
+		if (!existed) return;
+		
+		// Panel neu rendern
+		const ref = await getRosterMessage(member.guild.id);
+		if (!ref) return;
+		
+		const ch = await client.channels.fetch(ref.channel_id).catch(() => null);
+		if (!ch || !ch.isTextBased()) return;
+		
+		await upsertPanel(member.guild, ch);
+	} catch (err) {
+		console.error("GuildMemberRemove handler error:", err);
+	}
+});
 
   // Button: Add/Edit -> Modal
   if (interaction.isButton() && interaction.customId === "act_add") {
